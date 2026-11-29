@@ -10,7 +10,7 @@ Backend RESTful API **Go Fiber v3 + GORM**, autentikasi **JWT**, frontend HTML/C
 | Anggota 1 | H1H0240x | Autentikasi, middleware (JWT, role), config, validasi, error handler global (`model/user.go`) | `/api/auth/*`, `login.html`, `register.html`, `index.html` |
 | Anggota 2 | H1H0240x | CRUD Kategori (`model/kategori.go`) | `/api/kategori`, `kategori.html` |
 | Anggota 3 | H1H0240x | CRUD Buku (`model/buku.go`, relasi Preload, pagination, pencarian, filter) | `/api/buku`, `buku.html` |
-| Nursyafika | H1H0240023 | CRUD Peminjaman (`model/peminjaman.go`, transaksi stok, pembatasan per pengguna) | `/api/peminjaman`, `peminjaman.html` |
+| Nursyafika | H1H024023 | CRUD Peminjaman (`model/peminjaman.go`, transaksi stok, pembatasan per pengguna) | `/api/peminjaman`, `peminjaman.html` |
 
 Deployment (backend, database, frontend) dan integrasi dikerjakan bersama.
 
