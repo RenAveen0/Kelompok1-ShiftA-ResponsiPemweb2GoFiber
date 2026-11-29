@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kategori · Perpustakaan Mini</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:wght@600;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<main class="wrap">
+  <h1>Kategori</h1>
+  <p class="lead">Pengelompokan buku di perpustakaan.</p>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Cari kategori" aria-label="Cari kategori">
+    <span class="spacer"></span>
+    <button class="btn admin-only hidden" id="btn-add">Tambah kategori</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Nama</th><th>Deskripsi</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="3" class="loading">Memuat data...</td></tr></tbody>
+  </table></div>
+  <div class="pager" id="pager"></div>
+</main>
+<dialog id="dlg"><form id="form" novalidate>
+  <h2 id="dlg-title">Kategori</h2>
+  <label for="nama">Nama kategori</label><input id="nama" name="nama" required>
+  <label for="deskripsi">Deskripsi</label><input id="deskripsi" name="deskripsi">
+  <div class="dlg-actions"><button type="button" class="btn ghost" id="cancel">Batal</button><button class="btn" id="save" type="submit">Simpan</button></div>
+</form></dialog>
+<div id="toasts"></div>
+<script src="js/config.js"></script><script src="js/app.js"></script><script src="js/kategori.js"></script>
+</body>
+</html>
