@@ -22,9 +22,11 @@ type Config struct {
 	JWTSecret   string
 	JWTExpire   int
 	CORSOrigins []string
+	LoginRateMax int
 	AdminNama   string
 	AdminEmail  string
 	AdminPass   string
+	SeedDemo    bool
 }
 
 func get(key, def string) string {
@@ -50,7 +52,13 @@ func Load() *Config {
 		}
 	}
 
+	rate, err := strconv.Atoi(get("LOGIN_RATE_MAX", "20"))
+	if err != nil || rate < 1 {
+		rate = 20
+	}
+
 	cfg := &Config{
+		LoginRateMax: rate,
 		// PORT (hosting) diprioritaskan, lalu APP_PORT (lokal)
 		Port:        get("PORT", get("APP_PORT", "3000")),
 		DBDriver:    strings.ToLower(get("DB_DRIVER", "mysql")),
@@ -65,8 +73,10 @@ func Load() *Config {
 		JWTExpire:   expire,
 		CORSOrigins: origins,
 		AdminNama:   get("ADMIN_NAMA", "Admin Perpustakaan"),
-		AdminEmail:  get("ADMIN_EMAIL", ""),
+		AdminEmail:  get("ADMIN_EMAIL", "admin@perpus.test"),
 		AdminPass:   os.Getenv("ADMIN_PASSWORD"),
+		// Data demo (akun uji + katalog contoh) dibuat otomatis kecuali SEED_DEMO=false
+		SeedDemo: !strings.EqualFold(get("SEED_DEMO", "true"), "false") && get("SEED_DEMO", "true") != "0",
 	}
 
 	if len(cfg.JWTSecret) < 32 {

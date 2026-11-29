@@ -3,20 +3,18 @@ package main
 import (
 	"errors"
 	"log"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/logger"
 	recoverer "github.com/gofiber/fiber/v3/middleware/recover"
-	"golang.org/x/crypto/bcrypt"
-	"gorm.io/gorm"
 
 	"perpustakaan-mini/internal/config"
 	"perpustakaan-mini/internal/handler"
 	"perpustakaan-mini/internal/model"
 	"perpustakaan-mini/internal/response"
 	"perpustakaan-mini/internal/router"
+	"perpustakaan-mini/internal/seed"
 )
 
 func main() {
@@ -26,7 +24,7 @@ func main() {
 	if err := db.AutoMigrate(&model.User{}, &model.Kategori{}, &model.Buku{}, &model.Peminjaman{}); err != nil {
 		log.Fatalf("migrasi gagal: %v", err)
 	}
-	seedAdmin(db, cfg)
+	seed.Jalankan(db, cfg)
 
 	app := fiber.New(fiber.Config{
 		AppName: "Perpustakaan Mini",
@@ -61,26 +59,4 @@ func main() {
 
 	log.Printf("server berjalan di port %s", cfg.Port)
 	log.Fatal(app.Listen(":" + cfg.Port))
-}
-
-// seedAdmin membuat akun admin awal dari environment jika belum ada.
-func seedAdmin(db *gorm.DB, cfg *config.Config) {
-	if cfg.AdminEmail == "" || cfg.AdminPass == "" {
-		return
-	}
-	email := strings.ToLower(cfg.AdminEmail)
-	var n int64
-	db.Model(&model.User{}).Where("email = ?", email).Count(&n)
-	if n > 0 {
-		return
-	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(cfg.AdminPass), bcrypt.DefaultCost)
-	if err != nil {
-		log.Fatalf("gagal membuat hash admin: %v", err)
-	}
-	admin := model.User{Nama: cfg.AdminNama, Email: email, Password: string(hash), Peran: model.PeranAdmin}
-	if err := db.Create(&admin).Error; err != nil {
-		log.Fatalf("gagal membuat admin: %v", err)
-	}
-	log.Printf("akun admin dibuat: %s", email)
 }

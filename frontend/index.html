@@ -15,23 +15,48 @@
   <h1 id="halo">Beranda</h1>
   <p class="lead" id="sub">Memuat...</p>
   <div class="stats" id="stats"></div>
+  <div class="grid2">
+    <section class="panel"><h2>Buku per kategori</h2><div id="kat" class="bars"><p class="loading">Memuat...</p></div></section>
+    <section class="panel"><h2>Paling sering dipinjam</h2><div id="pop" class="bars"><p class="loading">Memuat...</p></div></section>
+  </div>
+  <section class="panel mt"><h2 id="dekat-judul">Jatuh tempo terdekat</h2><div id="dekat"><p class="loading">Memuat...</p></div></section>
 </main>
 <div id="toasts"></div>
 <script src="js/config.js"></script><script src="js/app.js"></script>
 <script>
+function bars(el, rows, key, kosong) {
+  if (!rows || !rows.length) { el.innerHTML = `<p class="empty">${kosong}</p>`; return; }
+  const max = Math.max(...rows.map(r => r.jumlah), 1);
+  el.innerHTML = rows.map(r => `<div class="bar"><span class="bar-l">${esc(r[key] || "-")}</span>
+    <span class="bar-t"><span class="bar-f" style="width:${Math.max(4, r.jumlah / max * 100)}%"></span></span><b>${r.jumlah}</b></div>`).join("");
+}
 if (initProtected("index.html")) (async () => {
   try {
     const p = await api("/auth/profil");
     setSession(getToken(), p.data);
     renderTopbar("index.html");
+    const admin = p.data.peran === "admin";
     document.getElementById("halo").textContent = "Halo, " + p.data.nama;
-    document.getElementById("sub").textContent = p.data.peran === "admin"
+    document.getElementById("sub").textContent = admin
       ? "Anda masuk sebagai admin: kelola katalog dan seluruh peminjaman." : "Cari buku di katalog lalu catat peminjaman Anda.";
-    const [k, b, m] = await Promise.all([api("/kategori?limit=1"), api("/buku?limit=1"), api("/peminjaman?limit=1&status=dipinjam")]);
-    const box = [["kategori.html", k.meta.total, "Kategori"], ["buku.html", b.meta.total, "Judul buku"],
-      ["peminjaman.html", m.meta.total, p.data.peran === "admin" ? "Sedang dipinjam" : "Pinjaman aktif Anda"]];
-    document.getElementById("stats").innerHTML = box.map(([h, n, l]) =>
-      `<a href="${h}"><div class="panel"><div class="num">${n}</div><div class="lbl">${l}</div></div></a>`).join("");
+    const d = (await api("/statistik")).data;
+    const box = [
+      ["kategori.html", d.total_kategori, "Kategori", ""],
+      ["buku.html", d.total_buku, "Judul buku (" + d.total_stok + " eksemplar tersedia)", ""],
+      ["peminjaman.html?status=dipinjam", d.sedang_dipinjam, admin ? "Sedang dipinjam" : "Pinjaman aktif Anda", ""],
+      ["peminjaman.html?terlambat=true", d.terlambat, "Terlambat", d.terlambat > 0 ? "warn" : ""],
+    ];
+    if (admin) box.push(["pengguna.html", d.total_pengguna, "Akun pengguna", ""]);
+    document.getElementById("stats").innerHTML = box.map(([h, n, l, c]) =>
+      `<a href="${h}"><div class="panel ${c}"><div class="num">${n}</div><div class="lbl">${l}</div></div></a>`).join("");
+    bars(document.getElementById("kat"), d.buku_per_kategori, "nama", "Belum ada buku.");
+    bars(document.getElementById("pop"), d.buku_populer, "judul", "Belum ada peminjaman.");
+    document.getElementById("dekat-judul").textContent = admin ? "Pinjaman aktif dengan jatuh tempo terdekat" : "Pinjaman Anda yang segera jatuh tempo";
+    const el = document.getElementById("dekat");
+    el.innerHTML = (d.jatuh_tempo_dekat || []).length ? `<div class="table-wrap"><table><thead><tr><th>Buku</th>${admin ? "<th>Peminjam</th>" : ""}<th>Jatuh tempo</th><th>Denda</th></tr></thead><tbody>` +
+      d.jatuh_tempo_dekat.map(m => `<tr><td>${esc(m.buku ? m.buku.judul : "-")}</td>${admin ? `<td>${esc(m.user ? m.user.nama : "-")}</td>` : ""}
+        <td class="${m.terlambat ? "terlambat" : ""}">${tgl(m.jatuh_tempo)}${m.terlambat ? " (terlambat " + m.hari_terlambat + " hari)" : ""}</td>
+        <td>${m.denda ? rupiah(m.denda) : "-"}</td></tr>`).join("") + "</tbody></table></div>" : `<p class="empty">Tidak ada pinjaman aktif.</p>`;
   } catch (e) { toast(e.pesan, true); document.getElementById("sub").textContent = "Gagal memuat data."; }
 })();
 </script>

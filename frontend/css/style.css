@@ -83,3 +83,19 @@ dialog h2{margin:0 0 .25rem;font-size:1.3rem}
 .stats .lbl{color:var(--muted)}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:no-preference){.toast{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;margin-top:1rem}
+.mt{margin-top:1rem}
+.panel h2{font-size:1.1rem;margin:0 0 .75rem}
+.stats .panel.warn{border-left-color:var(--danger)}
+.stats .panel.warn .num{color:var(--danger)}
+.bars{display:flex;flex-direction:column;gap:.55rem}
+.bar{display:grid;grid-template-columns:minmax(90px,38%) 1fr 2.2rem;gap:.6rem;align-items:center;font-size:.92rem}
+.bar-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-t{background:color-mix(in srgb,var(--line) 60%,transparent);border-radius:99px;height:.65rem;overflow:hidden}
+.bar-f{display:block;height:100%;background:var(--spruce);border-radius:99px}
+.bar b{text-align:right}
+.check{display:inline-flex;align-items:center;gap:.4rem;margin:0;font-weight:400}
+.check input{width:auto}
+.stok-habis{color:var(--danger);font-weight:600}
+.stok-tipis{color:var(--brass);font-weight:600}

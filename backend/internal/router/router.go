@@ -1,7 +1,10 @@
 package router
 
 import (
+	"time"
+
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/limiter"
 
 	"perpustakaan-mini/internal/config"
 	"perpustakaan-mini/internal/handler"
@@ -22,9 +25,27 @@ func Setup(app *fiber.App, h *handler.Handler, cfg *config.Config) {
 
 	// Autentikasi
 	api.Post("/auth/registrasi", h.Registrasi)
-	api.Post("/auth/login", h.Login)
+	// Pembatasan laju login (per IP) untuk menghambat tebak kata sandi.
+	loginLimit := limiter.New(limiter.Config{
+		Max:        cfg.LoginRateMax,
+		Expiration: time.Minute,
+		LimitReached: func(c fiber.Ctx) error {
+			return response.Error(c, fiber.StatusTooManyRequests, "Terlalu banyak percobaan login, coba lagi sebentar lagi")
+		},
+	})
+	api.Post("/auth/login", loginLimit, h.Login)
 	api.Get("/auth/profil", auth, h.Profil)
 	api.Post("/auth/logout", auth, h.Logout)
+
+	// Statistik dashboard (semua pengguna login)
+	api.Get("/statistik", auth, h.Statistik)
+
+	// Manajemen akun pengguna: khusus admin (role dicek SEBELUM handler)
+	api.Get("/pengguna", auth, admin, h.ListPengguna)
+	api.Get("/pengguna/:id", auth, admin, h.DetailPengguna)
+	api.Post("/pengguna", auth, admin, h.BuatPengguna)
+	api.Put("/pengguna/:id", auth, admin, h.UbahPengguna)
+	api.Delete("/pengguna/:id", auth, admin, h.HapusPengguna)
 
 	// Kategori: semua login boleh baca, hanya admin boleh ubah (role dicek SEBELUM handler)
 	api.Get("/kategori", auth, h.ListKategori)
@@ -44,6 +65,7 @@ func Setup(app *fiber.App, h *handler.Handler, cfg *config.Config) {
 	api.Get("/peminjaman", auth, h.ListPeminjaman)
 	api.Get("/peminjaman/:id", auth, h.DetailPeminjaman)
 	api.Post("/peminjaman", auth, h.BuatPeminjaman)
+	api.Post("/peminjaman/:id/perpanjang", auth, h.PerpanjangPeminjaman)
 	api.Put("/peminjaman/:id", auth, admin, h.UbahPeminjaman)
 	api.Delete("/peminjaman/:id", auth, admin, h.HapusPeminjaman)
 }
