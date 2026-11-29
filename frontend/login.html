@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk · Perpustakaan Mini</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:wght@600;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="auth">
+  <h1>Perpustakaan Mini</h1>
+  <p class="lead">Masuk untuk melihat katalog dan mencatat peminjaman.</p>
+  <form class="panel" id="form" novalidate>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="username" required>
+    <label for="password">Kata sandi</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <div id="err" class="msg-err hidden" role="alert"></div>
+    <button class="btn" id="btn" type="submit">Masuk</button>
+  </form>
+  <p>Belum punya akun? <a href="register.html">Daftar sebagai anggota</a></p>
+</main>
+<div id="toasts"></div>
+<script src="js/config.js"></script><script src="js/app.js"></script>
+<script>
+if (getToken()) location.href = "index.html";
+const form = document.getElementById("form"), btn = document.getElementById("btn"), err = document.getElementById("err");
+form.addEventListener("submit", async ev => {
+  ev.preventDefault(); clearFieldErrors(form); err.classList.add("hidden");
+  btn.disabled = true; btn.textContent = "Memproses...";
+  try {
+    const r = await api("/auth/login", { method: "POST", body: { email: form.email.value.trim(), password: form.password.value } });
+    setSession(r.data.token, r.data.user);
+    location.href = "index.html";
+  } catch (e) {
+    if (e.status === 422) showFieldErrors(form, e.errors);
+    else { err.textContent = e.pesan; err.classList.remove("hidden"); }
+  } finally { btn.disabled = false; btn.textContent = "Masuk"; }
+});
+</script>
+</body>
+</html>

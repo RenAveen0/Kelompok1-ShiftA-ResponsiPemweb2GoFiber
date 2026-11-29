@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beranda · Perpustakaan Mini</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:wght@600;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<main class="wrap">
+  <h1 id="halo">Beranda</h1>
+  <p class="lead" id="sub">Memuat...</p>
+  <div class="stats" id="stats"></div>
+</main>
+<div id="toasts"></div>
+<script src="js/config.js"></script><script src="js/app.js"></script>
+<script>
+if (initProtected("index.html")) (async () => {
+  try {
+    const p = await api("/auth/profil");
+    setSession(getToken(), p.data);
+    renderTopbar("index.html");
+    document.getElementById("halo").textContent = "Halo, " + p.data.nama;
+    document.getElementById("sub").textContent = p.data.peran === "admin"
+      ? "Anda masuk sebagai admin: kelola katalog dan seluruh peminjaman." : "Cari buku di katalog lalu catat peminjaman Anda.";
+    const [k, b, m] = await Promise.all([api("/kategori?limit=1"), api("/buku?limit=1"), api("/peminjaman?limit=1&status=dipinjam")]);
+    const box = [["kategori.html", k.meta.total, "Kategori"], ["buku.html", b.meta.total, "Judul buku"],
+      ["peminjaman.html", m.meta.total, p.data.peran === "admin" ? "Sedang dipinjam" : "Pinjaman aktif Anda"]];
+    document.getElementById("stats").innerHTML = box.map(([h, n, l]) =>
+      `<a href="${h}"><div class="panel"><div class="num">${n}</div><div class="lbl">${l}</div></div></a>`).join("");
+  } catch (e) { toast(e.pesan, true); document.getElementById("sub").textContent = "Gagal memuat data."; }
+})();
+</script>
+</body>
+</html>
