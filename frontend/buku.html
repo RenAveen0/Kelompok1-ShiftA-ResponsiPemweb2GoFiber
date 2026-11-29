@@ -17,6 +17,11 @@
   <div class="toolbar">
     <input id="q" type="search" placeholder="Cari judul atau penulis" aria-label="Cari buku">
     <select id="fk" aria-label="Filter kategori"><option value="">Semua kategori</option></select>
+    <select id="sort" aria-label="Urutkan">
+      <option value="">Terbaru ditambahkan</option><option value="judul:asc">Judul A-Z</option><option value="judul:desc">Judul Z-A</option>
+      <option value="tahun:desc">Tahun terbit terbaru</option><option value="tahun:asc">Tahun terbit terlama</option><option value="stok:desc">Stok terbanyak</option>
+    </select>
+    <label class="check"><input type="checkbox" id="tersedia"> Hanya yang tersedia</label>
     <span class="spacer"></span>
     <button class="btn admin-only hidden" id="btn-add">Tambah buku</button>
   </div>

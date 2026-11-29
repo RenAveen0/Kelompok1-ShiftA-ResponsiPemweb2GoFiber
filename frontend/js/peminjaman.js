@@ -8,27 +8,30 @@ if (initProtected("peminjaman.html")) {
   document.getElementById("judul").textContent = admin ? "Semua peminjaman" : "Peminjaman saya";
   document.getElementById("lead").textContent = admin ? "Pantau dan kelola peminjaman seluruh anggota." : "Riwayat dan pinjaman aktif Anda.";
   if (!admin) document.querySelectorAll(".col-user").forEach(e => e.remove());
-  const cols = admin ? 6 : 5;
+  const cols = admin ? 7 : 6;
 
   async function load(p = 1) {
     page = p;
     rows.innerHTML = `<tr><td colspan="${cols}" class="loading">Memuat data...</td></tr>`;
     try {
-      const r = await api("/peminjaman?" + qs({ page, limit: 10, status: document.getElementById("fs").value }));
+      const r = await api("/peminjaman?" + qs({ page, limit: 10, status: document.getElementById("fs").value === "terlambat" ? "" : document.getElementById("fs").value,
+        terlambat: document.getElementById("fs").value === "terlambat" ? "true" : "" }));
       if (!r.data || !r.data.length) { rows.innerHTML = `<tr><td colspan="${cols}" class="empty">Belum ada data peminjaman.</td></tr>`; renderPager(pager, null); return; }
-      const now = Date.now();
       rows.innerHTML = r.data.map(m => {
-        const telat = m.status === "dipinjam" && new Date(m.jatuh_tempo).getTime() < now;
+        const telat = m.terlambat && m.status === "dipinjam";
+        const bisaPerpanjang = m.status === "dipinjam" && !m.terlambat && m.perpanjangan < 2;
         return `<tr>
           <td>${esc(m.buku ? m.buku.judul : "-")}</td>
           ${admin ? `<td>${esc(m.user ? m.user.nama : "-")}</td>` : ""}
           <td>${tgl(m.tanggal_pinjam)}</td>
-          <td class="${telat ? "terlambat" : ""}">${tgl(m.jatuh_tempo)}${telat ? " (terlambat)" : ""}</td>
+          <td class="${telat ? "terlambat" : ""}">${tgl(m.jatuh_tempo)}${telat ? ` (terlambat ${m.hari_terlambat} hari)` : ""}${m.perpanjangan ? `<div class="lead">Diperpanjang ${m.perpanjangan}x</div>` : ""}</td>
           <td><span class="status-${esc(m.status)}">${m.status === "dipinjam" ? "Dipinjam" : "Dikembalikan"}</span>${m.catatan ? `<div class="lead">${esc(m.catatan)}</div>` : ""}</td>
-          <td class="actions">${admin ? `<button class="btn ghost sm" data-edit="${m.id}">Ubah</button><button class="btn danger sm" data-del="${m.id}">Hapus</button>` : ""}</td></tr>`;
+          <td class="${m.denda ? "terlambat" : ""}">${m.denda ? rupiah(m.denda) : "-"}</td>
+          <td class="actions">${bisaPerpanjang ? `<button class="btn ghost sm" data-ext="${m.id}">Perpanjang</button>` : ""}${admin ? `<button class="btn ghost sm" data-edit="${m.id}">Ubah</button><button class="btn danger sm" data-del="${m.id}">Hapus</button>` : ""}</td></tr>`;
       }).join("");
       renderPager(pager, r.meta, load);
       rows.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openEdit(r.data.find(x => x.id == b.dataset.edit)));
+      rows.querySelectorAll("[data-ext]").forEach(b => b.onclick = () => perpanjang(b.dataset.ext));
       rows.querySelectorAll("[data-del]").forEach(b => b.onclick = () => hapus(b.dataset.del));
     } catch (e) { rows.innerHTML = `<tr><td colspan="${cols}" class="empty">${esc(e.pesan)}</td></tr>`; }
   }
@@ -48,6 +51,12 @@ if (initProtected("peminjaman.html")) {
     clearFieldErrors(formEdit); editId = m.id;
     formEdit.status.value = m.status; formEdit.catatan.value = m.catatan || "";
     dlgEdit.showModal();
+  }
+
+  async function perpanjang(id) {
+    if (!confirm("Perpanjang peminjaman ini 7 hari?")) return;
+    try { await api("/peminjaman/" + id + "/perpanjang", { method: "POST" }); toast("Peminjaman diperpanjang 7 hari"); load(page); }
+    catch (e) { toast(e.pesan, true); }
   }
 
   async function hapus(id) {
@@ -80,6 +89,9 @@ if (initProtected("peminjaman.html")) {
   document.getElementById("btn-add").onclick = () => openAdd();
   document.getElementById("fs").addEventListener("change", () => load(1));
 
+  const filterAwal = new URLSearchParams(location.search);
+  if (filterAwal.get("terlambat") === "true") document.getElementById("fs").value = "terlambat";
+  else if (filterAwal.get("status")) document.getElementById("fs").value = filterAwal.get("status");
   load(1);
   const pre = new URLSearchParams(location.search).get("buku");
   if (pre) openAdd(pre);

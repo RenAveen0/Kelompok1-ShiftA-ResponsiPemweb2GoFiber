@@ -1,0 +1,391 @@
+openapi: 3.0.3
+info:
+  title: Perpustakaan Mini API
+  version: 1.2.0
+  description: >
+    REST API perpustakaan mini (Go Fiber v3 + GORM + JWT).
+    Semua respons berbentuk {sukses, pesan, data, meta, errors}.
+servers:
+  - url: http://localhost:3000/api
+    description: Lokal
+tags:
+  - name: Auth
+  - name: Kategori
+  - name: Buku
+  - name: Peminjaman
+  - name: Statistik
+  - name: Pengguna
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    page: { name: page, in: query, schema: { type: integer, default: 1 } }
+    limit: { name: limit, in: query, schema: { type: integer, default: 10, maximum: 100 } }
+  responses:
+    Unauthorized: { description: Token tidak ada/tidak valid/kedaluwarsa }
+    Forbidden: { description: Role tidak berhak }
+    NotFound: { description: Data tidak ditemukan }
+    Conflict: { description: Konflik aturan bisnis (stok habis, batas pinjam, dll) }
+    Unprocessable:
+      description: Validasi gagal
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationError' }
+  schemas:
+    ValidationError:
+      type: object
+      properties:
+        sukses: { type: boolean, example: false }
+        pesan: { type: string, example: Data tidak valid }
+        errors: { type: object, additionalProperties: { type: string } }
+    Meta:
+      type: object
+      properties:
+        halaman: { type: integer }
+        batas: { type: integer }
+        total: { type: integer }
+        total_halaman: { type: integer }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        nama: { type: string }
+        email: { type: string }
+        peran: { type: string, enum: [admin, member] }
+    PenggunaInput:
+      type: object
+      required: [nama, email, password, peran]
+      properties:
+        nama: { type: string, minLength: 3, maxLength: 100 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6, maxLength: 72 }
+        peran: { type: string, enum: [admin, member] }
+    PenggunaUbahInput:
+      type: object
+      required: [nama, email, peran]
+      properties:
+        nama: { type: string, minLength: 3, maxLength: 100 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6, maxLength: 72, description: Opsional }
+        peran: { type: string, enum: [admin, member] }
+    Kategori:
+      type: object
+      properties:
+        id: { type: integer }
+        nama: { type: string }
+        deskripsi: { type: string }
+    KategoriInput:
+      type: object
+      required: [nama]
+      properties:
+        nama: { type: string, minLength: 2, maxLength: 100 }
+        deskripsi: { type: string, maxLength: 255 }
+    Buku:
+      type: object
+      properties:
+        id: { type: integer }
+        judul: { type: string }
+        penulis: { type: string }
+        tahun: { type: integer }
+        stok: { type: integer }
+        kategori_id: { type: integer }
+        kategori: { $ref: '#/components/schemas/Kategori' }
+    BukuInput:
+      type: object
+      required: [judul, penulis, tahun, stok, kategori_id]
+      properties:
+        judul: { type: string, minLength: 2, maxLength: 200 }
+        penulis: { type: string, minLength: 2, maxLength: 150 }
+        tahun: { type: integer, minimum: 1000, maximum: 2100 }
+        stok: { type: integer, minimum: 0, maximum: 10000 }
+        kategori_id: { type: integer, minimum: 1 }
+    Peminjaman:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer }
+        buku_id: { type: integer }
+        user: { $ref: '#/components/schemas/User' }
+        buku: { $ref: '#/components/schemas/Buku' }
+        tanggal_pinjam: { type: string, format: date-time }
+        jatuh_tempo: { type: string, format: date-time }
+        tanggal_kembali: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [dipinjam, dikembalikan] }
+        catatan: { type: string }
+        perpanjangan: { type: integer, description: Berapa kali sudah diperpanjang (maks 2) }
+        terlambat: { type: boolean }
+        hari_terlambat: { type: integer }
+        denda: { type: integer, description: Rupiah, Rp1.000 per hari }
+paths:
+  /status:
+    get:
+      summary: Cek API hidup
+      security: []
+      responses: { '200': { description: OK } }
+  /auth/registrasi:
+    post:
+      tags: [Auth]
+      summary: Daftar (peran selalu member)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nama, email, password]
+              properties:
+                nama: { type: string, minLength: 3 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 6, maxLength: 72 }
+      responses:
+        '201': { description: Terdaftar }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login, mengembalikan JWT (dibatasi per IP per menit)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Token JWT }
+        '401': { description: Email atau kata sandi salah }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { description: Terlalu banyak percobaan }
+  /auth/profil:
+    get:
+      tags: [Auth]
+      summary: Profil pengguna login
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout (token dihapus di klien)
+      responses: { '200': { description: OK } }
+  /statistik:
+    get:
+      tags: [Statistik]
+      summary: Ringkasan dashboard (admin = semua data, member = data pinjamannya)
+      responses: { '200': { description: OK } }
+  /pengguna:
+    get:
+      tags: [Pengguna]
+      summary: Daftar akun pengguna (admin)
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/limit'
+        - { name: q, in: query, description: Cari nama atau email, schema: { type: string } }
+        - { name: peran, in: query, schema: { type: string, enum: [admin, member] } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Pengguna]
+      summary: Tambah akun pengguna dengan peran pilihan (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PenggunaInput' } } }
+      responses:
+        '201': { description: Dibuat }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pengguna/{id}:
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get:
+      tags: [Pengguna]
+      summary: Detail pengguna (admin)
+      responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' } }
+    put:
+      tags: [Pengguna]
+      summary: Ubah nama, email, peran, atau kata sandi (admin; password kosong = tidak diubah)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PenggunaUbahInput' } } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Pengguna]
+      summary: Hapus pengguna (admin; 409 jika akun sendiri atau masih punya pinjaman aktif)
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /kategori:
+    get:
+      tags: [Kategori]
+      summary: Daftar kategori
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/limit'
+        - { name: q, in: query, schema: { type: string } }
+      responses: { '200': { description: OK } }
+    post:
+      tags: [Kategori]
+      summary: Tambah kategori (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/KategoriInput' } } }
+      responses:
+        '201': { description: Dibuat }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /kategori/{id}:
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get:
+      tags: [Kategori]
+      summary: Detail kategori
+      responses: { '200': { description: OK }, '404': { $ref: '#/components/responses/NotFound' } }
+    put:
+      tags: [Kategori]
+      summary: Ubah kategori (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/KategoriInput' } } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Kategori]
+      summary: Hapus kategori (admin; 409 jika masih dipakai buku)
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /buku:
+    get:
+      tags: [Buku]
+      summary: Daftar buku (Preload kategori)
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/limit'
+        - { name: q, in: query, description: Cari judul/penulis, schema: { type: string } }
+        - { name: kategori_id, in: query, schema: { type: integer } }
+        - { name: tersedia, in: query, description: 'true = hanya stok > 0', schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [judul, penulis, tahun, stok] } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: asc } }
+      responses: { '200': { description: OK } }
+    post:
+      tags: [Buku]
+      summary: Tambah buku (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BukuInput' } } }
+      responses:
+        '201': { description: Dibuat }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /buku/{id}:
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get:
+      tags: [Buku]
+      summary: Detail buku
+      responses: { '200': { description: OK }, '404': { $ref: '#/components/responses/NotFound' } }
+    put:
+      tags: [Buku]
+      summary: Ubah buku (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BukuInput' } } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Buku]
+      summary: Hapus buku (admin)
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /peminjaman:
+    get:
+      tags: [Peminjaman]
+      summary: Daftar peminjaman (admin semua, member miliknya)
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/limit'
+        - { name: status, in: query, schema: { type: string, enum: [dipinjam, dikembalikan] } }
+        - { name: terlambat, in: query, description: 'true = hanya yang lewat jatuh tempo', schema: { type: boolean } }
+      responses: { '200': { description: OK } }
+    post:
+      tags: [Peminjaman]
+      summary: Pinjam buku (maks 3 aktif, tidak boleh ada yang terlambat)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [buku_id, durasi_hari]
+              properties:
+                buku_id: { type: integer }
+                durasi_hari: { type: integer, minimum: 1, maximum: 30 }
+      responses:
+        '201': { description: Dibuat }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /peminjaman/{id}:
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get:
+      tags: [Peminjaman]
+      summary: Detail peminjaman (member hanya miliknya)
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Peminjaman]
+      summary: Ubah status/catatan (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [dipinjam, dikembalikan] }
+                catatan: { type: string, maxLength: 255 }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Peminjaman]
+      summary: Hapus peminjaman (admin)
+      responses: { '200': { description: OK }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /peminjaman/{id}/perpanjang:
+    post:
+      tags: [Peminjaman]
+      summary: Perpanjang 7 hari (maks 2 kali, hanya jika belum terlambat)
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      responses:
+        '200': { description: Diperpanjang }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }

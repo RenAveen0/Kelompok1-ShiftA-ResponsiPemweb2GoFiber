@@ -16,14 +16,14 @@
   <p class="lead" id="lead"></p>
   <div class="toolbar">
     <select id="fs" aria-label="Filter status">
-      <option value="">Semua status</option><option value="dipinjam">Sedang dipinjam</option><option value="dikembalikan">Sudah dikembalikan</option>
+      <option value="">Semua status</option><option value="dipinjam">Sedang dipinjam</option><option value="dikembalikan">Sudah dikembalikan</option><option value="terlambat">Terlambat</option>
     </select>
     <span class="spacer"></span>
     <button class="btn" id="btn-add">Catat peminjaman</button>
   </div>
   <div class="table-wrap"><table>
-    <thead><tr><th>Buku</th><th class="col-user">Peminjam</th><th>Dipinjam</th><th>Jatuh tempo</th><th>Status</th><th></th></tr></thead>
-    <tbody id="rows"><tr><td colspan="6" class="loading">Memuat data...</td></tr></tbody>
+    <thead><tr><th>Buku</th><th class="col-user">Peminjam</th><th>Dipinjam</th><th>Jatuh tempo</th><th>Status</th><th>Denda</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="7" class="loading">Memuat data...</td></tr></tbody>
   </table></div>
   <div class="pager" id="pager"></div>
 </main>

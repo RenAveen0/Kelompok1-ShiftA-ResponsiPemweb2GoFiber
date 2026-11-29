@@ -17,7 +17,8 @@ type BukuRequest struct {
 	KategoriID uint   `json:"kategori_id" validate:"required,gt=0"`
 }
 
-// ListBuku: pagination + pencarian (?q=) + filter (?kategori_id=) + Preload kategori.
+// ListBuku: pagination + pencarian (?q=) + filter (?kategori_id=, ?tersedia=true)
+// + pengurutan (?sort=judul|penulis|tahun|stok&order=asc|desc) + Preload kategori.
 func (h *Handler) ListBuku(c fiber.Ctx) error {
 	page, limit, offset := pagination(c)
 	q := h.DB.Model(&model.Buku{})
@@ -28,16 +29,32 @@ func (h *Handler) ListBuku(c fiber.Ctx) error {
 	if kid := c.Query("kategori_id"); kid != "" {
 		q = q.Where("kategori_id = ?", kid)
 	}
+	if c.Query("tersedia") == "true" {
+		q = q.Where("stok > 0")
+	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		return err
 	}
 
 	var data []model.Buku
-	if err := q.Preload("Kategori").Order("id DESC").Limit(limit).Offset(offset).Find(&data).Error; err != nil {
+	if err := q.Preload("Kategori").Order(urutan(c)).Limit(limit).Offset(offset).Find(&data).Error; err != nil {
 		return err
 	}
 	return response.List(c, data, meta(page, limit, total))
+}
+
+// urutan memakai daftar putih kolom agar aman dari SQL injection.
+func urutan(c fiber.Ctx) string {
+	kolom := map[string]string{"judul": "judul", "penulis": "penulis", "tahun": "tahun", "stok": "stok"}
+	col, ok := kolom[c.Query("sort")]
+	if !ok {
+		return "id DESC"
+	}
+	if strings.EqualFold(c.Query("order"), "desc") {
+		return col + " DESC"
+	}
+	return col + " ASC"
 }
 
 func (h *Handler) DetailBuku(c fiber.Ctx) error {

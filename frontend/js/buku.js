@@ -18,11 +18,13 @@ if (initProtected("buku.html")) {
   async function load(p = 1) {
     page = p;
     rows.innerHTML = `<tr><td colspan="6" class="loading">Memuat data...</td></tr>`;
+    const srt = (document.getElementById("sort").value || ":").split(":");
     try {
-      const r = await api("/buku?" + qs({ page, limit: 10, q: document.getElementById("q").value.trim(), kategori_id: document.getElementById("fk").value }));
+      const r = await api("/buku?" + qs({ page, limit: 10, q: document.getElementById("q").value.trim(), kategori_id: document.getElementById("fk").value,
+        tersedia: document.getElementById("tersedia").checked ? "true" : "", sort: srt[0], order: srt[1] }));
       if (!r.data || !r.data.length) rows.innerHTML = `<tr><td colspan="6" class="empty">Tidak ada buku yang cocok.</td></tr>`;
       else rows.innerHTML = r.data.map(b => `<tr>
-        <td>${esc(b.judul)}</td><td>${esc(b.penulis)}</td><td>${b.tahun}</td><td>${esc(b.kategori ? b.kategori.nama : "-")}</td><td>${b.stok}</td>
+        <td>${esc(b.judul)}</td><td>${esc(b.penulis)}</td><td>${b.tahun}</td><td>${esc(b.kategori ? b.kategori.nama : "-")}</td><td><span class="${b.stok < 1 ? "stok-habis" : b.stok <= 2 ? "stok-tipis" : ""}">${b.stok < 1 ? "Habis" : b.stok}</span></td>
         <td class="actions">
           <button class="btn sm" data-pinjam="${b.id}" ${b.stok < 1 ? "disabled" : ""}>Pinjam</button>
           ${admin ? `<button class="btn ghost sm" data-edit="${b.id}">Ubah</button><button class="btn danger sm" data-del="${b.id}">Hapus</button>` : ""}
@@ -69,5 +71,7 @@ if (initProtected("buku.html")) {
   document.getElementById("cancel").onclick = () => dlg.close();
   document.getElementById("q").addEventListener("input", debounce(() => load(1)));
   document.getElementById("fk").addEventListener("change", () => load(1));
+  document.getElementById("sort").addEventListener("change", () => load(1));
+  document.getElementById("tersedia").addEventListener("change", () => load(1));
   loadKategori().then(() => load(1));
 }
